@@ -1,0 +1,97 @@
+/**
+ * 极简纸墨风图元：1px 墨线、无填充、无发光、无描边文字。
+ * 与 noir 风格的区别：所有尺寸走 tokens（SP 的倍数），颜色只取 tokens 里的纸墨与语义色。
+ */
+import React from 'react';
+import {FONT_HEAVY, FONT_MONO, FONT_SERIF} from '../common/lib';
+import {clamp01} from '../common/easing';
+import {INK, INK2, INK3, LEAD, RULE, RULE_C, SP, TINT, TYPE} from './tokens';
+
+export const abs = (x: number, y: number, w?: number, h?: number): React.CSSProperties => ({position: 'absolute', left: x, top: y, width: w, height: h});
+
+/** 单行文字：左上角锚定（不用居中当默认——白底上左对齐更稳） */
+export const T: React.FC<{x: number; y: number; size?: number; weight?: number; color?: string; mono?: boolean; serif?: boolean; opacity?: number; letter?: number; style?: React.CSSProperties; children: React.ReactNode}> = ({x, y, size = TYPE.body, weight = 600, color = INK, mono, serif, opacity = 1, letter = 0, style, children}) => (
+  <div style={{...abs(x, y), fontFamily: serif ? FONT_SERIF : mono ? FONT_MONO : FONT_HEAVY, fontSize: size, fontWeight: weight, color, lineHeight: size >= TYPE.h2 ? LEAD.h2 : size >= TYPE.body ? LEAD.body : size >= TYPE.caption ? LEAD.caption : LEAD.micro, letterSpacing: letter, opacity, whiteSpace: 'pre', ...style}}>{children}</div>
+);
+
+/** 以中心定位（仅当确实需要对称时用：片头大字、图上节点标签） */
+export const TC: React.FC<{cx: number; cy: number; size?: number; weight?: number; color?: string; mono?: boolean; serif?: boolean; opacity?: number; style?: React.CSSProperties; children: React.ReactNode}> = ({cx, cy, size = TYPE.body, weight = 600, color = INK, mono, serif, opacity = 1, style, children}) => (
+  <div style={{position: 'absolute', left: cx, top: cy, transform: 'translate(-50%,-50%)', fontFamily: serif ? FONT_SERIF : mono ? FONT_MONO : FONT_HEAVY, fontSize: size, fontWeight: weight, color, lineHeight: 1, opacity, whiteSpace: 'nowrap', ...style}}>{children}</div>
+);
+
+/** 盒：1px 墨线，不填充；active 用极浅底或左竖标记 */
+export const Frame: React.FC<{x: number; y: number; w: number; h: number; active?: boolean; dashed?: boolean; tint?: boolean; color?: string; opacity?: number; children?: React.ReactNode}> = ({x, y, w, h, active, dashed, tint, color = INK, opacity = 1, children}) => (
+  <div style={{...abs(x, y, w, h), border: `${RULE}px ${dashed ? 'dashed' : 'solid'} ${active ? INK : color}`, background: tint || active ? TINT : 'transparent', opacity}}>{children}</div>
+);
+
+/** 竖向强调标记（替代"紫色胶囊"：3px 黑条） */
+export const Mark: React.FC<{x: number; y: number; h: number; color?: string; w?: number; opacity?: number}> = ({x, y, h, color = INK, w = SP / 2.5, opacity = 1}) => (
+  <div style={{...abs(x, y, w, h), background: color, opacity}} />
+);
+
+/** 发丝线 */
+export const HLine: React.FC<{x: number; y: number; w: number; color?: string; opacity?: number; p?: number}> = ({x, y, w, color = RULE_C, opacity = 1, p = 1}) => (
+  <div style={{...abs(x, y, w * clamp01(p), RULE), background: color, opacity}} />
+);
+export const VLine: React.FC<{x: number; y: number; h: number; color?: string; opacity?: number; p?: number}> = ({x, y, h, color = RULE_C, opacity = 1, p = 1}) => (
+  <div style={{...abs(x, y, RULE, h * clamp01(p)), background: color, opacity}} />
+);
+
+/** 箭头（1px 杆 + 小三角头，两端都可指定）：p 自起点生长 */
+export const Arrow: React.FC<{x0: number; y0: number; x1: number; y1: number; p?: number; color?: string; dashed?: boolean; opacity?: number; head?: number}> = ({x0, y0, x1, y1, p = 1, color = INK, dashed = false, opacity = 1, head = 8}) => {
+  const k = clamp01(p);
+  if (k <= 0) return null;
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L, uy = dy / L;
+  const ex = x0 + dx * k, ey = y0 + dy * k;
+  const bx = ex - ux * head, by = ey - uy * head;
+  const px = -uy, py = ux;
+  return (
+    <svg width={1280} height={720} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity}}>
+      <line x1={x0} y1={y0} x2={bx} y2={by} stroke={color} strokeWidth={RULE} strokeDasharray={dashed ? '4 4' : undefined} />
+      {k > 0.6 ? <polygon points={`${ex},${ey} ${bx + px * 4},${by + py * 4} ${bx - px * 4},${by - py * 4}`} fill={color} /> : null}
+    </svg>
+  );
+};
+
+/** 文档占位行：1px 灰线，hi = 高亮行（用墨色） */
+export const Rows: React.FC<{x: number; y: number; w: number; n?: number; gap?: number; hi?: number; color?: string; opacity?: number}> = ({x, y, w, n = 4, gap = SP + 4, hi = -1, color = RULE_C, opacity = 1}) => (
+  <>
+    {Array.from({length: n}, (_, i) => (
+      <div key={i} style={{...abs(x, y + i * gap, w * (0.62 + 0.38 * (((i * 5) % 7) / 7)), RULE), background: i === hi ? INK : color, opacity: i === hi ? 1 : opacity}} />
+    ))}
+  </>
+);
+
+/** 打勾 / 打叉（细线，无光） */
+export const Tick: React.FC<{x: number; y: number; s?: number; color?: string; p?: number; opacity?: number}> = ({x, y, s = 16, color = INK, p = 1, opacity = 1}) => (
+  <svg width={s} height={s} style={{position: 'absolute', left: x, top: y, opacity}}>
+    <path d={`M ${s * .12} ${s * .52} L ${s * .4} ${s * .8} L ${s * .9} ${s * .14}`} fill="none" stroke={color} strokeWidth={1.6} strokeLinecap="round"
+      strokeDasharray={s * 1.1} strokeDashoffset={s * 1.1 * (1 - clamp01(p))} />
+  </svg>
+);
+export const Xmark: React.FC<{x: number; y: number; s?: number; color?: string; p?: number; opacity?: number}> = ({x, y, s = 16, color = '#D14343', p = 1, opacity = 1}) => (
+  <svg width={s} height={s} style={{position: 'absolute', left: x, top: y, opacity}}>
+    <line x1={s * .15} y1={s * .15} x2={s * .85} y2={s * .85} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeDasharray={s} strokeDashoffset={s * (1 - clamp01(p * 2))} />
+    <line x1={s * .85} y1={s * .15} x2={s * .15} y2={s * .85} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeDasharray={s} strokeDashoffset={s * (1 - clamp01(Math.max(0, p * 2 - 1)))} />
+  </svg>
+);
+
+/** 打字机：每 2 帧 1 字 */
+export const typed = (n: number, len: number) => Math.max(0, Math.min(len, Math.floor(n / 2)));
+/** 闪烁光标（1px 竖线，不上光） */
+export const Caret: React.FC<{x: number; y: number; h?: number; N: number; f0: number}> = ({x, y, h = TYPE.body, N, f0}) =>
+  N < f0 ? null : <div style={{...abs(x, y, RULE + 1, h), background: INK, opacity: Math.floor((N - f0) / 8) % 2 ? 0 : 1}} />;
+
+export {abs as absPos};
+export const INKS = {INK, INK2, INK3, RULE_C, TINT, SP, TYPE};
+
+/** 慢推：整镜内容 1.000 → 1.0xx 的推近（极简风格里唯一允许的"大面积持续动作"，替代光带）。 */
+export const Push: React.FC<{N: number; f0: number; f1: number; to?: number; children: React.ReactNode}> = ({N, f0, f1, to = 1.016, children}) => {
+  const k = clamp01((N - f0) / Math.max(1, f1 - f0));
+  const s = 1 + (to - 1) * k;
+  return <div style={{position: 'absolute', inset: 0, transform: `scale(${s})`, transformOrigin: '50% 42%'}}>{children}</div>;
+};
+
+/** 单调进度（0→1 之后停在 1）：所有动画都用它，禁止往复。 */
+export const once = (N: number, f0: number, dur: number) => (N < f0 ? 0 : Math.min(1, (N - f0) / dur));

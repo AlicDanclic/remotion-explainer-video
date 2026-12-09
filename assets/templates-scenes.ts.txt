@@ -1,0 +1,184 @@
+/**
+ * 三个场景的 Layout Tree（唯一几何出处）。
+ * 每个矩形由 tokens + grid 函数推出；expr 记录出处；group 用来区分"同一坐标空间里不许重叠"的元素。
+ * 导入时 assertTree() 自检：越界 / 同组重叠 / expr 缺失 → 直接抛错（渲染前就失败）。
+ */
+import {CONTENT, GUTTER, SP} from './tokens';
+import {Rect, below, grid, rect, rightOf, split, stack} from './grid';
+import {Leaf, Scene, assertTree, leaf} from './layout';
+
+const C = CONTENT;
+
+/** 一个场景里所有"内容元素"都在 'main' 组；容器（用来画边框的矩形）单独成 'frame' 组，只与同组比较。 */
+const G = {main: 'main', frame: 'frame'};
+
+// ---------- 场景 1：参数记忆 ----------
+export type L1 = {title: Rect; sub: Rect; panel: Rect; inner: Rect; rows: Rect[]; ask: Rect; opts: Rect[]};
+const build1 = () => {
+  const title = rect(C.x, C.y, C.w, 62);
+  const sub = rect(C.x, below(title, SP), C.w, 24);
+  const body = rect(C.x, below(sub, SP * 3), C.w, C.y + C.h - below(sub, SP * 3));
+  const cols = split(body, [0.46, 0.54]);
+  const panel = cols[0];                         // 左：网络面板（容器）
+  const inner = {x: panel.x + SP * 4, y: panel.y + SP * 8, w: panel.w - SP * 8, h: panel.h - SP * 12};
+  // 右侧三行：行高由字号推（body 23 × 1.6 ≈ 37，副行 17 × 1.5 ≈ 26）
+  const right = cols[1];
+  const ROW = 72;
+  const rows = stack(right.y, [ROW, ROW, ROW], right.w, right.x, SP * 2);
+  const ask = rect(right.x, right.y + 3 * (ROW + SP * 2) + SP * 2, right.w, 24);
+  const opts = grid(rect(right.x, below(ask, SP * 2), right.w, 40), 3, 1, SP, 0);
+  return {
+    L: {title, sub, panel, inner, rows, ask, opts},
+    leaves: [
+      leaf('s1.title', title, G.main, {x: 'CONTENT.x', y: 'CONTENT.y', w: 'CONTENT.w', h: 'TITLE_H'}),
+      leaf('s1.sub', sub, G.main, {x: 'CONTENT.x', y: 'below(title, SP)', w: 'CONTENT.w', h: 'SUB_H'}),
+      leaf('s1.panel', panel, G.frame, {x: 'CONTENT.x', y: 'below(sub, 3SP)', w: 'body.w*0.46', h: 'body.h'}),
+      leaf('s1.row0', rows[0], G.main, {x: 'split(body)[1].x', y: 'right.y', w: 'body.w*0.54', h: 'ROW_H'}),
+      leaf('s1.row1', rows[1], G.main, {x: 'split(body)[1].x', y: 'stack(right.y)[1]', w: 'body.w*0.54', h: 'ROW_H'}),
+      leaf('s1.row2', rows[2], G.main, {x: 'split(body)[1].x', y: 'stack(right.y)[2]', w: 'body.w*0.54', h: 'ROW_H'}),
+      leaf('s1.ask', ask, G.main, {x: 'right.x', y: 'rows[2].y + ROW_H + 2SP', w: 'body.w*0.54', h: 'ASK_H'}),
+      ...opts.map((o, i) => leaf(`s1.opt${i}`, o, G.main, {x: `grid(askBox)[${i}].x`, y: 'below(ask, 2SP)', w: 'askBox.w/3 - SP', h: 'OPT_H'})),
+    ],
+  };
+};
+
+// ---------- 场景 2：余弦相似度 ----------
+export type L2 = {title: Rect; sub: Rect; flow: Rect; flowRows: Rect[]; plane: Rect; origin: {x: number; y: number}; lines: Rect[]; readout: Rect};
+const build2 = () => {
+  const title = rect(C.x, C.y, C.w, 62);
+  const sub = rect(C.x, below(title, SP), C.w, 24);
+  const body = rect(C.x, below(sub, SP * 3), C.w, C.y + C.h - below(sub, SP * 3));
+  const cols = split(body, [0.42, 0.58]);
+  const flow = cols[0];
+  const rows = stack(flow.y, [40, 24, 40], flow.w, flow.x, SP * 3);
+  const plane = cols[1];
+  const origin = {x: plane.x + SP * 4, y: plane.y + plane.h - SP * 6};
+  const lines = stack(plane.y + plane.h - 3 * (30 + SP), [30, 30, 30], plane.w, plane.x, SP);
+  const readout = rect(flow.x, flow.y + flow.h - 96, flow.w, 96);
+  return {
+    L: {title, sub, flow, flowRows: rows, plane, origin, lines, readout},
+    leaves: [
+      leaf('s2.title', title, G.main, {x: 'CONTENT.x', y: 'CONTENT.y', w: 'CONTENT.w', h: 'TITLE_H'}),
+      leaf('s2.sub', sub, G.main, {x: 'CONTENT.x', y: 'below(title, SP)', w: 'CONTENT.w', h: 'SUB_H'}),
+      leaf('s2.flow0', rows[0], G.main, {x: 'split(body)[0].x', y: 'flow.y', w: 'body.w*0.42', h: 'BOX_H'}),
+      leaf('s2.flow1', rows[1], G.main, {x: 'split(body)[0].x', y: 'stack(flow.y)[1]', w: 'body.w*0.42', h: 'CAP_H'}),
+      leaf('s2.flow2', rows[2], G.main, {x: 'split(body)[0].x', y: 'stack(flow.y)[2]', w: 'body.w*0.42', h: 'BOX_H'}),
+      leaf('s2.plane', plane, G.frame, {x: 'split(body)[1].x', y: 'body.y', w: 'body.w*0.58', h: 'body.h'}),
+      leaf('s2.readout', readout, G.main, {x: 'flow.x', y: 'flow.y + flow.h - READOUT_H', w: 'body.w*0.42', h: 'READOUT_H'}),
+      ...lines.map((l, i) => leaf(`s2.line${i}`, l, G.main, {x: 'plane.x', y: `plane.y + plane.h - 3*LINE - ${i}*LINE`, w: 'plane.w', h: 'LINE_H'})),
+    ],
+  };
+};
+
+// ---------- 场景 3：树搜索 ----------
+export type L3 = {title: Rect; sub: Rect; board: Rect; root: {x: number; y: number}; level: number; panel: Rect; bars: Rect[]; answer: Rect};
+const build3 = () => {
+  const title = rect(C.x, C.y, C.w, 62);
+  const sub = rect(C.x, below(title, SP), C.w, 24);
+  const body = rect(C.x, below(sub, SP * 3), C.w, C.y + C.h - below(sub, SP * 3));
+  const cols = split(body, [0.62, 0.38]);
+  const board = cols[0];
+  const panel = cols[1];
+  const level = Math.round((board.h - SP * 16) / 3);
+  const root = {x: board.x + board.w / 2, y: board.y + SP * 8};
+  const bars = stack(panel.y + SP * 10, [SP * 2, SP * 2, SP * 2, SP * 2], panel.w - SP * 6, panel.x + SP * 3, SP * 6);
+  const answer = rect(board.x + SP * 3, board.y + board.h - 64 - SP * 3, Math.round(board.w * 0.56), 64);
+  return {
+    L: {title, sub, board, root, level, panel, bars, answer},
+    leaves: [
+      leaf('s3.title', title, G.main, {x: 'CONTENT.x', y: 'CONTENT.y', w: 'CONTENT.w', h: 'TITLE_H'}),
+      leaf('s3.sub', sub, G.main, {x: 'CONTENT.x', y: 'below(title, SP)', w: 'CONTENT.w', h: 'SUB_H'}),
+      leaf('s3.board', board, G.frame, {x: 'split(body)[0].x', y: 'body.y', w: 'body.w*0.62', h: 'body.h'}),
+      leaf('s3.panel', panel, G.frame, {x: 'split(body)[1].x', y: 'body.y', w: 'body.w*0.38', h: 'body.h'}),
+      ...bars.map((b, i) => leaf(`s3.bar${i}`, b, G.main, {x: 'panel.x + 3SP', y: `stack(panel.y + 10SP)[${i}]`, w: 'panel.w - 6SP', h: 'BAR_H'})),
+      leaf('s3.answer', answer, G.main, {x: 'board.x + 3SP', y: 'board.y + board.h - 64 - 3SP', w: 'board.w*0.56', h: 'ANS_H'}),
+    ],
+  };
+};
+
+// ---------- 场景 4：混合检索（语义 + 关键词 → 融合） ----------
+export type L4 = {title: Rect; sub: Rect; left: Rect; right: Rect; leftHead: Rect; rightHead: Rect; fuse: Rect; fuseRows: Rect[]; result: Rect; resultRows: Rect[]};
+const build4 = () => {
+  const title = rect(C.x, C.y, C.w, 62);
+  const sub = rect(C.x, below(title, SP), C.w, 24);
+  const body = rect(C.x, below(sub, SP * 3), C.w, C.y + C.h - below(sub, SP * 3));
+  // 两路并排 + 中间融合器 + 右侧结果：四列等比
+  const cols = split(body, [1, 1, 1, 1.15], SP * 3);
+  const heads = stack(body.y, [24], C.w);
+  const fuseRows = stack(cols[2].y + SP * 8, [28, 28, 28], cols[2].w, cols[2].x, SP * 2);
+  const resultRows = stack(cols[3].y + SP * 12, [30, 30, 30], cols[3].w, cols[3].x, SP * 2);
+  return {
+    L: {title, sub, left: cols[0], right: cols[1], leftHead: rect(cols[0].x, body.y, cols[0].w, 24), rightHead: rect(cols[1].x, body.y, cols[1].w, 24), fuse: cols[2], fuseRows, result: cols[3], resultRows},
+    leaves: [
+      leaf('s4.title', title, G.main, {x: 'CONTENT.x', y: 'CONTENT.y', w: 'CONTENT.w', h: 'TITLE_H'}),
+      leaf('s4.sub', sub, G.main, {x: 'CONTENT.x', y: 'below(title, SP)', w: 'CONTENT.w', h: 'SUB_H'}),
+      leaf('s4.leftHead', rect(cols[0].x, body.y, cols[0].w, 24), G.main, {x: 'split(body)[0].x', y: 'body.y', w: 'body.w*0.19', h: 'HEAD_H'}),
+      leaf('s4.rightHead', rect(cols[1].x, body.y, cols[1].w, 24), G.main, {x: 'split(body)[1].x', y: 'body.y', w: 'body.w*0.19', h: 'HEAD_H'}),
+      leaf('s4.left', rect(cols[0].x, below(rect(cols[0].x, body.y, 1, 24), SP), cols[0].w, body.h - 24 - SP), G.frame, {x: 'split(body)[0].x', y: 'body.y + HEAD_H + SP', w: 'body.w*0.19', h: 'body.h - HEAD_H - SP'}),
+      leaf('s4.right', rect(cols[1].x, below(rect(cols[1].x, body.y, 1, 24), SP), cols[1].w, body.h - 24 - SP), G.frame, {x: 'split(body)[1].x', y: 'body.y + HEAD_H + SP', w: 'body.w*0.19', h: 'body.h - HEAD_H - SP'}),
+      leaf('s4.fuse', cols[2], G.frame, {x: 'split(body)[2].x', y: 'body.y', w: 'body.w*0.19', h: 'body.h'}),
+      ...fuseRows.map((r, i) => leaf(`s4.fuseRow${i}`, r, G.main, {x: 'split(body)[2].x', y: `cols[2].y + 8SP + ${i}*6SP`, w: 'body.w*0.19', h: 'FUSE_ROW_H'})),
+      leaf('s4.result', cols[3], G.frame, {x: 'split(body)[3].x', y: 'body.y', w: 'body.w*0.22', h: 'body.h'}),
+      ...resultRows.map((r, i) => leaf(`s4.resRow${i}`, r, G.main, {x: 'split(body)[3].x', y: `cols[3].y + 12SP + ${i}*7SP`, w: 'body.w*0.22', h: 'RES_ROW_H'})),
+    ],
+  };
+};
+
+// ---------- 场景 5：重排（20 条 → 逐对打分 → Top-5） ----------
+export type L5 = {title: Rect; sub: Rect; pool: Rect; cards: Rect[]; scorer: Rect; out: Rect; outRows: Rect[]};
+const build5 = () => {
+  const title = rect(C.x, C.y, C.w, 62);
+  const sub = rect(C.x, below(title, SP), C.w, 24);
+  const body = rect(C.x, below(sub, SP * 3), C.w, C.y + C.h - below(sub, SP * 3));
+  const cols = split(body, [1.1, 0.9, 0.9], SP * 3);
+  const pool = cols[0];
+  const cards = grid(rect(pool.x, pool.y + SP * 6, pool.w, pool.h - SP * 6), 5, 4, SP, SP);
+  const outRows = stack(cols[2].y + SP * 8, [40, 40, 40, 40, 40], cols[2].w, cols[2].x, SP * 2);
+  return {
+    L: {title, sub, pool, cards, scorer: cols[1], out: cols[2], outRows},
+    leaves: [
+      leaf('s5.title', title, G.main, {x: 'CONTENT.x', y: 'CONTENT.y', w: 'CONTENT.w', h: 'TITLE_H'}),
+      leaf('s5.sub', sub, G.main, {x: 'CONTENT.x', y: 'below(title, SP)', w: 'CONTENT.w', h: 'SUB_H'}),
+      leaf('s5.pool', cols[0], G.frame, {x: 'split(body)[0].x', y: 'body.y', w: 'body.w*0.38', h: 'body.h'}),
+      ...cards.map((c, i) => leaf(`s5.card${i}`, c, G.main, {x: `grid(pool)[${i % 5}].x`, y: `grid(pool)[${Math.floor(i / 5)}].y`, w: 'CELL_W', h: 'CELL_H'})),
+      leaf('s5.scorer', cols[1], G.frame, {x: 'split(body)[1].x', y: 'body.y', w: 'body.w*0.31', h: 'body.h'}),
+      leaf('s5.out', cols[2], G.frame, {x: 'split(body)[2].x', y: 'body.y', w: 'body.w*0.31', h: 'body.h'}),
+      ...outRows.map((r, i) => leaf(`s5.out${i}`, r, G.main, {x: 'split(body)[2].x', y: `cols[2].y + 8SP + ${i}*7SP`, w: 'body.w*0.31', h: 'OUT_ROW_H'})),
+    ],
+  };
+};
+
+// ---------- 场景 6：ReAct（Thought / Action / Observation 逐行） ----------
+export type L6 = {title: Rect; sub: Rect; term: Rect; termHead: Rect; lines: Rect[]; sideHead: Rect; side: Rect};
+const build6 = () => {
+  const title = rect(C.x, C.y, C.w, 62);
+  const sub = rect(C.x, below(title, SP), C.w, 24);
+  const body = rect(C.x, below(sub, SP * 3), C.w, C.y + C.h - below(sub, SP * 3));
+  const cols = split(body, [1.6, 1], SP * 4);
+  const term = cols[0];
+  const termHead = rect(term.x, term.y, term.w, 32);
+  const lines = stack(term.y + 32 + SP * 2, Array.from({length: 7}, () => 34), term.w - SP * 4, term.x + SP * 2, SP);
+  return {
+    L: {title, sub, term, termHead, lines, sideHead: rect(cols[1].x, body.y, cols[1].w, 24), side: cols[1]},
+    leaves: [
+      leaf('s6.title', title, G.main, {x: 'CONTENT.x', y: 'CONTENT.y', w: 'CONTENT.w', h: 'TITLE_H'}),
+      leaf('s6.sub', sub, G.main, {x: 'CONTENT.x', y: 'below(title, SP)', w: 'CONTENT.w', h: 'SUB_H'}),
+      leaf('s6.term', term, G.frame, {x: 'split(body)[0].x', y: 'body.y', w: 'body.w*0.60', h: 'body.h'}),
+      leaf('s6.termHead', termHead, G.main, {x: 'term.x', y: 'term.y', w: 'body.w*0.60', h: 'TERM_HEAD_H'}),
+      ...lines.map((l, i) => leaf(`s6.line${i}`, l, G.main, {x: 'term.x + 2SP', y: `term.y + 32 + 2SP + ${i}*5SP`, w: 'body.w*0.60 - 4SP', h: 'LOG_ROW_H'})),
+      leaf('s6.sideHead', rect(cols[1].x, body.y, cols[1].w, 24), G.main, {x: 'split(body)[1].x', y: 'body.y', w: 'body.w*0.38', h: 'HEAD_H'}),
+      leaf('s6.side', rect(cols[1].x, body.y + 24 + SP, cols[1].w, body.h - 24 - SP), G.frame, {x: 'split(body)[1].x', y: 'body.y + HEAD_H + SP', w: 'body.w*0.38', h: 'body.h - HEAD_H - SP'}),
+    ],
+  };
+};
+
+export const LAYOUTS = {s1: build1(), s2: build2(), s3: build3(), s4: build4(), s5: build5(), s6: build6()};
+export const SCENES: Scene[] = [
+  {id: 's1', chapter: 1, leaves: LAYOUTS.s1.leaves},
+  {id: 's2', chapter: 2, leaves: LAYOUTS.s2.leaves},
+  {id: 's3', chapter: 3, leaves: LAYOUTS.s3.leaves},
+  {id: 's4', chapter: 4, leaves: LAYOUTS.s4.leaves},
+  {id: 's5', chapter: 5, leaves: LAYOUTS.s5.leaves},
+  {id: 's6', chapter: 6, leaves: LAYOUTS.s6.leaves},
+];
+assertTree(SCENES);

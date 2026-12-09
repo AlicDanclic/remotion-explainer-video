@@ -1,0 +1,60 @@
+/**
+ * 纯函数排版：把 tokens 算成矩形。镜头只读这些函数的返回值，不再做加减法。
+ * 每个函数返回 {x,y,w,h}，并给出 expr 字符串（用于 layout 树归档与校验）。
+ */
+import {CONTENT, GUTTER, SP} from './tokens';
+
+export type Rect = {x: number; y: number; w: number; h: number};
+export const rect = (x: number, y: number, w: number, h: number): Rect => ({x, y, w, h});
+
+/** 相对定位（接口命名与 layout-engineer 的语义一致） */
+export const below = (r: Rect, gap = SP * 2): number => r.y + r.h + gap;
+export const rightOf = (r: Rect, gap = GUTTER): number => r.x + r.w + gap;
+export const inset = (r: Rect, d = SP * 3): Rect => rect(r.x + d, r.y + d, r.w - 2 * d, r.h - 2 * d);
+export const center = (r: Rect, w: number, h: number): Rect => rect(r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
+export const centerY = (r: Rect, h: number): number => r.y + (r.h - h) / 2;
+
+/** 垂直堆叠：给定起点 y 与若干高度，返回每块的 Rect（gap 默认 3SP = 24） */
+export const stack = (y: number, h: number[], w: number, x = CONTENT.x, gap = SP * 3): Rect[] => {
+  let cy = y;
+  return h.map((hh) => {
+    const r = rect(x, cy, w, hh);
+    cy += hh + gap;
+    return r;
+  });
+};
+
+/** 按比例切列（ratios 之和不必为 1，内部归一化） */
+export const split = (r: Rect, ratios: number[], gap = GUTTER): Rect[] => {
+  const sum = ratios.reduce((a, b) => a + b, 0);
+  const total = r.w - gap * (ratios.length - 1);
+  let cx = r.x;
+  return ratios.map((k) => {
+    const w = Math.round((total * k) / sum);
+    const out = rect(cx, r.y, w, r.h);
+    cx += w + gap;
+    return out;
+  });
+};
+
+/** 等分网格（cols×rows） */
+export const grid = (r: Rect, cols: number, rows: number, gapX = SP * 2, gapY = SP * 2): Rect[] => {
+  const w = (r.w - gapX * (cols - 1)) / cols;
+  const h = (r.h - gapY * (rows - 1)) / rows;
+  return Array.from({length: rows}, (_, ri) =>
+    Array.from({length: cols}, (_, ci) => rect(r.x + ci * (w + gapX), r.y + ri * (h + gapY), w, h)),
+  ).flat();
+};
+
+/** 水平排一行（给定宽度数组，从左到右） */
+export const rowOf = (x: number, y: number, w: number[], h: number, gap = GUTTER): Rect[] => {
+  let cx = x;
+  return w.map((ww) => {
+    const r = rect(cx, y, ww, h);
+    cx += ww + gap;
+    return r;
+  });
+};
+
+/** 让子块在父块内左右各留 pad（常用于卡片内容） */
+export const padX = (r: Rect, px = SP * 3): Rect => rect(r.x + px, r.y, r.w - 2 * px, r.h);

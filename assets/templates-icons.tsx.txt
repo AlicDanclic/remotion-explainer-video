@@ -1,0 +1,40 @@
+/**
+ * 图标：Lucide（ISC License, lucide-static v0.454.0）的 path 数据直接内联，
+ * 用 <Icon name d=… /> 渲染（viewBox 24、1.5px 描边、currentColor 换成我们的墨色）。
+ * 为什么内联而不是 base64 图片：图标要跟随文字颜色 / 随尺寸缩放，且不能有浅色描边（用户要求去掉所有浅色）。
+ */
+import React from 'react';
+import {INK} from './tokens';
+
+/** path 数据原样取自 lucide-static v0.454.0（ISC），单位 viewBox 0 0 24 24 */
+export const ICON_PATHS = {
+  book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'],
+  bookOpen: [
+    'M12 7v14',
+    'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
+  ],
+  books: ['m16 6 4 14', 'M12 6v14', 'M8 8v12', 'M4 4v16'],
+  fileText: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M10 9H8', 'M16 13H8', 'M16 17H8'],
+  search: ['M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16', 'm21 21-4.3-4.3'],
+} as const;
+
+export type IconName = keyof typeof ICON_PATHS;
+
+/** 图标：size 为外接方框边长，strokeWidth 默认 1.5（纸面上 2px 会显得很粗） */
+export const Icon: React.FC<{name: IconName; x: number; y: number; size?: number; color?: string; strokeWidth?: number; opacity?: number; fill?: string}> = ({name, x, y, size = 40, color = INK, strokeWidth = 1.5, opacity = 1, fill = 'none'}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" style={{position: 'absolute', left: x, top: y, overflow: 'visible', opacity}} fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    {ICON_PATHS[name].map((d, i) => <path key={i} d={d} />)}
+  </svg>
+);
+
+/** 批量：一排书（封面正面图，见 BookFront） */
+export const BookFront: React.FC<{x: number; y: number; w: number; h: number; active?: boolean; color?: string}> = ({x, y, w, h, active = false, color = INK}) => (
+  <svg width={w} height={h} style={{position: 'absolute', left: x, top: y, overflow: 'visible'}}>
+    {/* 书封面：外框 + 左侧书脊（2 条 1px 线）+ 封面上的分隔线，全部深色 */}
+    <rect x={0.5} y={0.5} width={w - 1} height={h - 1} fill="none" stroke={color} strokeWidth={1} />
+    <line x1={w * 0.16} y1={0.5} x2={w * 0.16} y2={h - 0.5} stroke={color} strokeWidth={1} />
+    <line x1={w * 0.22} y1={h * 0.18} x2={w - w * 0.1} y2={h * 0.18} stroke={color} strokeWidth={1} opacity={0.75} />
+    <line x1={w * 0.22} y1={h * 0.3} x2={w - w * 0.25} y2={h * 0.3} stroke={color} strokeWidth={1} opacity={0.45} />
+    <line x1={w * 0.16} y1={h * 0.82} x2={w - 0.5} y2={h * 0.82} stroke={color} strokeWidth={1} opacity={0.6} />
+  </svg>
+);

@@ -1,0 +1,80 @@
+/**
+ * Layout Tree + 硬判据（无豁免）：
+ * 1) 画布内、尺寸合法；
+ * 2) **文字与任何非祖先元素相交 >2px → 报错**（这是"文字重叠"的根治判据）；
+ * 3) 形状之间只在同一 group 内比较（跨组允许叠放，如网格 / 书页线压在底框上）；
+ * 4) 声明了 parent 的元素必须完全落在 parent 内；
+ * 5) expr 不许是裸数字。
+ */
+import {Rect} from './grid';
+import {CONTENT, H, W} from './tokens';
+
+export type Kind = 'text' | 'shape';
+export type Leaf = Rect & {
+  id: string;
+  group: string;
+  kind: Kind;
+  expr: {x: string; y: string; w: string; h: string};
+  parent?: string;
+};
+export type Scene = {id: string; chapter: number; leaves: Leaf[]};
+
+export const leaf = (id: string, r: Rect, group: string, expr: Leaf['expr'], extra: Partial<Leaf> = {}): Leaf =>
+  ({id, ...r, group, kind: 'shape', expr, ...extra});
+/** 文字叶子：高度按字号×行高推，必须登记（不登记就等于没检查） */
+export const textLeaf = (id: string, r: Rect, group: string, expr: Leaf['expr'], extra: Partial<Leaf> = {}): Leaf =>
+  ({id, ...r, group, kind: 'text', expr, ...extra});
+
+const exprOk = (e: string) => !/^[\d.\s]+$/.test(e.trim()) && /[A-Za-z_]/.test(e);
+const overlap = (a: Rect, b: Rect) => {
+  const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return ox > 2 && oy > 2 ? {ox, oy} : null;
+};
+/** id → 是否 a 的祖先（含多层） */
+const makeAncestor = (leaves: Leaf[]) => {
+  const byId = new Map(leaves.map((l) => [l.id, l]));
+  return (a: Leaf, b: Leaf) => {
+    let cur = b;
+    while (cur?.parent) {
+      cur = byId.get(cur.parent)!;
+      if (!cur) return false;
+      if (cur.id === a.id) return true;
+    }
+    return false;
+  };
+};
+
+let checked = false;
+export const assertTree = (scenes: Scene[]) => {
+  if (checked) return;
+  checked = true;
+  const bad: string[] = [];
+  for (const s of scenes) {
+    const anc = makeAncestor(s.leaves);
+    for (const l of s.leaves) {
+      for (const k of ['x', 'y', 'w', 'h'] as const) if (!l.expr[k] || !exprOk(l.expr[k])) bad.push(`${s.id}/${l.id} expr.${k}: ${l.expr[k]}`);
+      if (l.x < 0 || l.y < 0 || l.x + l.w > W + 0.5 || l.y + l.h > H + 0.5) bad.push(`${s.id}/${l.id} 越界 ${l.x},${l.y},${l.w},${l.h}`);
+      if (l.w <= 0 || l.h <= 0) bad.push(`${s.id}/${l.id} 尺寸非法`);
+    }
+    for (let i = 0; i < s.leaves.length; i++)
+      for (let j = i + 1; j < s.leaves.length; j++) {
+        const a = s.leaves[i], b = s.leaves[j];
+        const rel = anc(a, b) ? 'ab' : anc(b, a) ? 'ba' : '';
+        const ov = overlap(a, b);
+        if (rel) {
+          // 父子：子必须完全在父内
+          const child = rel === 'ab' ? b : a, parent = rel === 'ab' ? a : b;
+          if (child.x < parent.x - 0.5 || child.y < parent.y - 0.5 || child.x + child.w > parent.x + parent.w + 0.5 || child.y + child.h > parent.y + parent.h + 0.5)
+            bad.push(`${s.id}: ${child.id} 超出父元素 ${parent.id}`);
+          continue;
+        }
+        if (!ov) continue;
+        const isText = a.kind === 'text' || b.kind === 'text';
+        if (isText) bad.push(`${s.id}: 文字重叠 ${a.id} ∩ ${b.id} = ${ov.ox.toFixed(0)}×${ov.oy.toFixed(0)}`);
+        else if (a.group === b.group) bad.push(`${s.id}/${a.group}: ${a.id} ∩ ${b.id} = ${ov.ox.toFixed(0)}×${ov.oy.toFixed(0)}`);
+      }
+  }
+  if (bad.length) throw new Error('[layout] 布局非法（文字不许与任何非父元素重叠）：\n  ' + bad.join('\n  '));
+  if (typeof console !== 'undefined') console.log(`[layout] ${scenes.length} 场景通过：画布内 / 文字无重叠 / 元素在父内 / expr 齐全 · 内容带 ${CONTENT.y}–${CONTENT.y + CONTENT.h}`);
+};

@@ -1,0 +1,84 @@
+/**
+ * 极简 chrome：字幕 / 进度条 / HUD 三档可选，全部读 tokens（关掉某层 → 内容带自动变大）。
+ * 关掉 = 返回 null，不渲染任何像素。
+ */
+import React from 'react';
+import {useCurrentFrame} from 'remotion';
+import {SUBS} from './common/subs';
+import {TOTAL_FRAMES, CHAPTER_STARTS} from './common/timeline';
+import {VIDEO} from './config';
+import {H, INK, INK2, INK3, M, PAPER, RULE, RULE_C, SP, SUB_H, TYPE, W} from './design/tokens';
+import {T} from './design/ui';
+
+const N_ = () => 0;
+
+/** 字幕：plain = 32px 纯文字无描边，基线距底 2SP；full = 44px + 黑描边（仅深色底） */
+export const Subtitles: React.FC = () => {
+  const N = useCurrentFrame() + 1;
+  const mode = VIDEO.chrome.subtitles;
+  if (mode === 'off') return null;
+  const cur = SUBS.find((s) => N >= s.from && N <= s.to);
+  if (!cur) return null;
+  const fade = Math.min(1, (N - cur.from + 1) / 4, (cur.to - N + 2) / 4);
+  if (mode === 'full') {
+    return (
+      <div style={{position: 'absolute', left: 0, top: H - SUB_H - SP * 2, width: W, textAlign: 'center', opacity: fade}}>
+        <span style={{fontSize: 44, fontWeight: 700, color: '#fff', fontFamily: "'Noto Sans SC', sans-serif", textShadow: '0 0 4px #000, 0 0 8px #000'}}>{cur.text}</span>
+      </div>
+    );
+  }
+  return (
+    <div style={{position: 'absolute', left: M, top: H - SUB_H - SP * 2, width: W - 2 * M, opacity: fade}}>
+      <span style={{fontFamily: "'Noto Sans SC', sans-serif", fontSize: 32, fontWeight: 500, color: INK, letterSpacing: 0.2, lineHeight: 1.2}}>{cur.text}</span>
+    </div>
+  );
+};
+
+/** 进度条：minimal = 1px 底线 + 当前 8px 黑方块（无章名）；full = 半透明条 + 章名 */
+export const ProgressBar: React.FC = () => {
+  const N = useCurrentFrame() + 1;
+  const mode = VIDEO.chrome.progressBar;
+  if (mode === 'off') return null;
+  const k = Math.min(1, N / TOTAL_FRAMES);
+  if (mode === 'full') {
+    return (
+      <div style={{position: 'absolute', left: 0, top: H - SP * 4, width: W, height: SP * 4, background: 'rgba(0,0,0,.06)'}}>
+        <div style={{position: 'absolute', left: 0, top: 0, width: W * k, height: SP * 4, background: 'rgba(0,0,0,.10)'}} />
+        {CHAPTER_STARTS.map((c, i) => (
+          <div key={c.n} style={{position: 'absolute', left: (W / CHAPTER_STARTS.length) * i + 12, top: 6, fontSize: TYPE.micro, color: INK2}}>{c.title}</div>
+        ))}
+      </div>
+    );
+  }
+  const barY = H - SP * 3;
+  return (
+    <>
+      <div style={{position: 'absolute', left: M, top: barY, width: W - 2 * M, height: RULE, background: RULE_C}} />
+      <div style={{position: 'absolute', left: M + (W - 2 * M) * k - SP / 2, top: barY - SP / 2 + 0.5, width: SP, height: SP, background: INK}} />
+    </>
+  );
+};
+
+/** HUD：minimal = 左上角一行 13px「03 / 向量与检索」；off = 不渲染 */
+export const Hud: React.FC = () => {
+  const N = useCurrentFrame() + 1;
+  const mode = VIDEO.chrome.hud;
+  if (mode === 'off') return null;
+  let idx = 0;
+  CHAPTER_STARTS.forEach((c, i) => {
+    if (N >= c.from) idx = i;
+  });
+  const c = CHAPTER_STARTS[idx];
+  const num = String(c.n).padStart(2, '0');
+  const fade = Math.min(1, (N - c.from + 1) / 8);
+  return (
+    <div style={{position: 'absolute', left: M, top: M - SP, opacity: fade}}>
+      <T x={0} y={0} size={TYPE.micro} weight={600} color={INK3} letter={0.6}>
+        <span style={{color: INK}}>{num}</span> / {c.title}
+      </T>
+    </div>
+  );
+};
+
+/** 白纸底（纯色，无渐变 / 无纹理 / 无点阵） */
+export const Paper: React.FC = () => <div style={{position: 'absolute', inset: 0, background: PAPER}} />;

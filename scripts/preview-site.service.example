@@ -1,0 +1,20 @@
+# 长跑预览站（systemd unit 模板）
+# 用法：
+#   cp preview-site.service /etc/systemd/system/<名字>.service
+#   改成你的 WorkingDirectory / serve.py 路径 / 端口 / 日志路径
+#   systemctl daemon-reload && systemctl enable --now <名字>
+[Unit]
+Description=Explainer video preview web server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/path/to/web
+ExecStart=/usr/bin/python3 /path/to/web/serve.py 8080
+Restart=always
+RestartSec=3
+StandardOutput=append:/var/log/explainer-preview.log
+StandardError=append:/var/log/explainer-preview.log
+
+[Install]
+WantedBy=multi-user.target

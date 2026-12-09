@@ -1,0 +1,60 @@
+/**
+ * 基准 tokens：极简纸墨风的唯一数字来源。
+ * 规则：所有尺寸是 SP 的整数倍；镜头代码里不许出现魔数（见 references/layout-tokens.md）。
+ */
+import {VIDEO} from '../config';
+
+export const W = 1280;
+export const H = 720;
+export const SP = 8; // 唯一栅格单位
+
+// ---- 外边距与栏距 ----
+export const M = SP * 8; // 64
+export const GUTTER = SP * 4; // 32
+
+// ---- 纸墨 ----
+export const PAPER = '#FFFFFF';
+export const INK = '#111111';
+// 去掉所有浅色文字：三级色统一为深灰（仍是"深色系"，印刷上属于 70% 墨），不再用 #9CA3AF / #E5E7EB 这类浅灰
+export const INK2 = '#4B5563';
+export const INK3 = '#4B5563';
+export const RULE_C = '#9CA3AF'; // 只剩"发丝线"用它（线可以浅，字不可以）
+export const TINT = '#F3F4F6';
+export const BLUE = '#1F6FEB';
+export const RED = '#D14343';
+export const GREEN = '#2F855A';
+
+// ---- 线 ----
+export const RULE = 1;
+export const DOT_R = SP / 2; // 4
+
+// ---- 字号阶梯 ----
+export const TYPE = {display: 104, h1: 52, h2: 32, body: 23, caption: 17, micro: 13};
+export const LEAD = {display: 1.05, h1: 1.2, h2: 1.35, body: 1.6, caption: 1.5, micro: 1.5};
+/**
+ * 行盒高度：文字元素的矩形高**必须**由它推（= 字号 × 行高），否则 T 的 lineHeight 会把墨迹撑出矩形，
+ * 溢出部分就会压到邻居 —— 这正是"文字重叠"的来源。T 的 lineHeight 也统一读 LEAD。
+ */
+export const LINE = {
+  display: Math.round(TYPE.display * LEAD.display),
+  h1: Math.round(TYPE.h1 * LEAD.h1),
+  h2: Math.round(TYPE.h2 * LEAD.h2),
+  body: Math.round(TYPE.body * LEAD.body),
+  caption: Math.round(TYPE.caption * LEAD.caption),
+  micro: Math.round(TYPE.micro * LEAD.micro),
+};
+
+// ---- 底部 chrome（关掉某层 → 内容带自动变大）----
+export const HUD_H = VIDEO.chrome.hud === 'off' ? 0 : SP * 3; // 24
+export const BAR_H = VIDEO.chrome.progressBar === 'off' ? 0 : VIDEO.chrome.progressBar === 'minimal' ? SP * 3 : SP * 4;
+export const SUB_H = VIDEO.chrome.subtitles === 'off' ? 0 : VIDEO.chrome.subtitles === 'full' ? 53 : 38;
+export const SUB_GAP = VIDEO.chrome.subtitles === 'off' ? SP * 3 : SP * 2;
+
+// ---- 内容带（由 chrome 反推，不写死）----
+export const CONTENT_TOP = M + HUD_H + (HUD_H ? SP * 2 : 0);
+export const CONTENT_BOTTOM = H - BAR_H - SUB_H - SUB_GAP;
+export const CONTENT_H = CONTENT_BOTTOM - CONTENT_TOP;
+export const CONTENT = {x: M, y: CONTENT_TOP, w: W - 2 * M, h: CONTENT_H};
+
+/** 无 chrome 时的可用高度参考（写镜头时用它算比例，而不是对着 620 硬编码） */
+export const SAFE_H = CONTENT_H;
